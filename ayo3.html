@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIMRS ERP - Procurement Module</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: { extend: { colors: { medicalBlue: { 50: '#eff6ff', 100: '#dbeafe', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8' }, brand: '#0f172a' } } }
+        }
+    </script>
+</head>
+<body class="bg-gray-100 font-sans text-gray-800 h-screen overflow-hidden">
+
+    <div id="login-view" class="flex h-screen items-center justify-center bg-brand absolute inset-0 z-50">
+        <div class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-md">
+            <div class="text-center mb-8">
+                <i class="fas fa-hospital-user text-medicalBlue-600 text-5xl mb-4"></i>
+                <h1 class="text-2xl font-bold text-gray-800 tracking-tight">SIMRS ERP Terpadu</h1>
+                <p class="text-sm text-gray-500 font-medium">Modul E-Procurement & Logistik</p>
+                <p class="text-xs text-gray-400 mt-1">RS SMC Telogorejo</p>
+            </div>
+            <div class="space-y-5">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2">Pilih Otoritas Akses (Role)</label>
+                    <select id="role-selector" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-medicalBlue-500 bg-gray-50 outline-none">
+                        <option value="unit">Instalasi / Unit Kerja (Teknik Medis)</option>
+                        <option value="finance">Departemen Keuangan (Verifikasi RAB)</option>
+                        <option value="direktur">Direksi Rumah Sakit (Approval >50 Juta)</option>
+                        <option value="purchasing">Unit Layanan Pengadaan / ULP (Purchasing)</option>
+                        <option value="gudang">Gudang Logistik & Penerimaan</option>
+                    </select>
+                </div>
+                <button onclick="app.login()" class="w-full bg-medicalBlue-600 hover:bg-medicalBlue-700 text-white font-bold py-3 rounded-lg shadow-md transition-all flex justify-center items-center">
+                    <i class="fas fa-shield-alt mr-2"></i> Otorisasi & Masuk
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="app-view" class="hidden h-screen flex">
+        <aside class="w-64 bg-brand flex flex-col shadow-xl z-20">
+            <div class="h-16 flex items-center px-6 border-b border-gray-700 bg-gray-900">
+                <i class="fas fa-plus-square text-medicalBlue-500 text-2xl mr-3"></i>
+                <span class="text-lg font-bold text-white tracking-wider">SIMRS <span class="text-medicalBlue-500">ERP</span></span>
+            </div>
+            <div class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-800">Menu Navigasi</div>
+            <nav id="sidebar-menu" class="flex-1 px-3 py-4 space-y-1 overflow-y-auto text-sm"></nav>
+            <div class="p-4 bg-gray-900">
+                <button onclick="app.logout()" class="w-full flex justify-center items-center px-4 py-2 text-sm text-red-400 hover:text-white hover:bg-red-600 rounded-lg font-bold transition-colors">
+                    <i class="fas fa-power-off mr-2"></i> Akhiri Sesi
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col h-screen overflow-hidden bg-gray-50 relative">
+            <header class="h-16 bg-white shadow-sm flex items-center justify-between px-8 z-10">
+                <div class="text-xl font-bold text-gray-800" id="header-title">Dashboard Global</div>
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-3 border-l border-gray-200 pl-6">
+                        <div id="user-avatar" class="h-9 w-9 rounded-full bg-medicalBlue-100 text-medicalBlue-700 flex items-center justify-center font-bold text-sm border-2 border-medicalBlue-200"></div>
+                        <div class="text-sm">
+                            <p class="font-bold text-gray-800" id="user-name">Nama Pengguna</p>
+                            <p class="text-xs text-medicalBlue-600 font-bold" id="user-role">Jabatan</p>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <div class="flex-1 overflow-auto p-8" id="main-content">
+                </div>
+        </main>
+    </div>
+
+    <div id="modal-form" class="hidden fixed inset-0 bg-gray-900 bg-opacity-60 z-50 flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+            <div class="p-6 border-b flex justify-between items-center bg-gray-50 rounded-t-xl">
+                <div>
+                    <h2 class="text-xl font-bold text-gray-800">Formulir Permintaan Pembelian (FPP)</h2>
+                    <p class="text-xs text-gray-500">Pengajuan kebutuhan alat medis dan logistik ke ULP.</p>
+                </div>
+                <button onclick="app.closeModal('modal-form')" class="text-gray-400 hover:text-red-500"><i class="fas fa-times text-2xl"></i></button>
+            </div>
+            <div class="p-6 space-y-5 text-sm">
+                <div class="grid grid-cols-2 gap-5">
+                    <div class="col-span-2 p-4 bg-blue-50 border border-blue-200 rounded-lg flex items-start">
+                        <i class="fas fa-info-circle text-blue-600 mt-1 mr-3 text-lg"></i>
+                        <p class="text-xs text-blue-800"><b>Aturan Otorisasi Sistem:</b> Pengajuan dengan total estimasi di atas Rp 50.000.000 wajib melalui persetujuan Direksi Rumah Sakit sebelum dialokasikan oleh Keuangan.</p>
+                    </div>
+                    <div><label class="font-bold mb-1 block text-gray-700">Nama Instalasi/Unit</label><input type="text" id="f_unit" class="w-full border p-2.5 rounded bg-gray-50" value="Unit Teknik Medis" disabled></div>
+                    <div><label class="font-bold mb-1 block text-gray-700">Nama Penanggung Jawab</label><input type="text" id="f_pic" class="w-full border border-gray-300 p-2.5 rounded focus:ring-2" placeholder="Nama Lengkap"></div>
+                    <div class="col-span-2"><label class="font-bold mb-1 block text-gray-700">Deskripsi Barang / Alat</label><input type="text" id="f_barang" class="w-full border border-gray-300 p-2.5 rounded font-bold" placeholder="Contoh: USG Convex Probe 4D"></div>
+                    <div class="col-span-2"><label class="font-bold mb-1 block text-gray-700">Spesifikasi Medis / Teknis</label><textarea id="f_spek" class="w-full border border-gray-300 p-2.5 rounded h-20" placeholder="Cantumkan merk, tipe, kompatibilitas alat..."></textarea></div>
+                    <div><label class="font-bold mb-1 block text-medicalBlue-700">Serial Number Mesin (Jika Sparepart)</label><input type="text" id="f_sn" class="w-full border-2 border-medicalBlue-200 bg-medicalBlue-50 p-2.5 rounded" placeholder="SN Mesin Utama"></div>
+                    <div><label class="font-bold mb-1 block text-red-600">Level Prioritas</label>
+                        <select id="f_urgensi" class="w-full border border-gray-300 p-2.5 rounded bg-red-50 font-bold">
+                            <option value="Rutin">Rutin (Terjadwal)</option>
+                            <option value="Tinggi">Tinggi (Stok Kritis)</option>
+                            <option value="CITO">CITO (Cito / Darurat Medis)</option>
+                        </select>
+                    </div>
+                    <div><label class="font-bold mb-1 block text-gray-700">Estimasi Harga Satuan (Rp)</label><input type="number" id="f_harga" class="w-full border border-gray-300 p-2.5 rounded font-mono" placeholder="150000000"></div>
+                    <div><label class="font-bold mb-1 block text-gray-700">Kuantitas</label><input type="number" id="f_qty" class="w-full border border-gray-300 p-2.5 rounded" value="1"></div>
+                </div>
+            </div>
+            <div class="p-6 border-t bg-gray-50 flex justify-end space-x-3 rounded-b-xl">
+                <button onclick="app.closeModal('modal-form')" class="px-5 py-2.5 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 font-bold">Batalkan</button>
+                <button onclick="app.submitRequisition()" class="px-5 py-2.5 bg-medicalBlue-600 text-white rounded-lg hover:bg-medicalBlue-700 font-bold shadow-md"><i class="fas fa-paper-plane mr-2"></i> Ajukan ke Sistem</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-detail" class="hidden fixed inset-0 bg-gray-900 bg-opacity-60 z-50 flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg">
+            <div class="p-5 border-b bg-gray-50 flex justify-between items-center rounded-t-xl">
+                <h2 class="text-lg font-bold text-gray-800"><i class="fas fa-search-location text-medicalBlue-600 mr-2"></i> Audit Trail Dokumen</h2>
+                <button onclick="app.closeModal('modal-detail')" class="text-gray-400 hover:text-red-500"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="p-6 max-h-96 overflow-y-auto" id="detail-content"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATABASE DUMMY TINGKAT ENTERPRISE ---
+        let db_requisitions = [
+            {
+                id: "FPP-1029",
+                tanggal: "30 Mei 2026", unit: "Unit Teknik Medis", pic: "Satria (Biomedik)",
+                barang: "Sistem USG Trolley High-End", spek: "Dilengkapi Probe Linear & Convex, Doppler Kardiologi", sn: "Mesin Baru",
+                harga: 450000000, qty: 1, total: 450000000, urgensi: "Tinggi", invoice: false, bapp: false,
+                status: "Menunggu Persetujuan Direksi", 
+                history: ["[30 Mei 08:00] E-Requisition diterbitkan oleh Unit Teknik Medis. Nilai pengajuan > Rp 50 Juta, rute dialihkan ke Direksi."]
+            },
+            {
+                id: "FPP-1030",
+                tanggal: "31 Mei 2026", unit: "Unit Teknik Medis", pic: "Andi (Maintenance)",
+                barang: "Transducer Cable Assembly", spek: "Kompatibel untuk USG Poli Kandungan", sn: "USG-OBG-02",
+                harga: 12000000, qty: 2, total: 24000000, urgensi: "Rutin", invoice: false, bapp: false,
+                status: "Verifikasi RAB Keuangan",
+                history: ["[31 Mei 09:15] E-Requisition diterbitkan. Nilai pengajuan < Rp 50 Juta, rute masuk ke verifikasi RAB Keuangan."]
+            },
+            {
+                id: "FPP-1025",
+                tanggal: "28 Mei 2026", unit: "Instalasi Gawat Darurat", pic: "Dr. Tirta",
+                barang: "Defibrillator Pads (Dewasa & Anak)", spek: "Disposable pads set", sn: "DEF-IGD-01",
+                harga: 1500000, qty: 20, total: 30000000, urgensi: "CITO", invoice: true, bapp: false,
+                status: "Menunggu Pengiriman Vendor",
+                history: [
+                    "[28 Mei 10:00] E-Requisition diterbitkan (Urgensi: CITO).", 
+                    "[28 Mei 10:30] Otorisasi Anggaran disetujui oleh Departemen Keuangan.",
+                    "[29 Mei 14:00] Surat Pesanan (PO) No. PO/2026/05/112 diterbitkan oleh ULP.",
+                    "[30 Mei 11:00] Faktur/Invoice vendor berhasil diunggah ke sistem oleh ULP."
+                ]
+            },
+            {
+                id: "FPP-1020",
+                tanggal: "25 Mei 2026", unit: "Instalasi Radiologi", pic: "Siti (Radiografer)",
+                barang: "Lead Apron Pelindung Radiasi", spek: "Set lengkap dengan Thyroid Shield, Ketebalan 0.5mm Pb", sn: "N/A",
+                harga: 8500000, qty: 10, total: 85000000, urgensi: "Rutin", invoice: true, bapp: true,
+                status: "BAPP Diterbitkan (Selesai)",
+                history: [
+                    "[25 Mei 09:00] E-Requisition diterbitkan.",
+                    "[26 Mei 10:00] Disetujui oleh Direksi. Diteruskan ke Keuangan.",
+                    "[26 Mei 13:00] Keuangan melakukan penyesuaian RAB dan meneruskan ke ULP.",
+                    "[27 Mei 09:00] Surat Pesanan (PO) diterbitkan.",
+                    "[29 Mei 15:30] Barang tiba. Berita Acara Penerimaan (BAPP) diterbitkan oleh Gudang Logistik. Transaksi selesai."
+                ]
+            }
+        ];
+
+        const app = {
+            currentRole: '',
+            currentMenu: 'dashboard',
+            
+            roles: {
+                unit: { name: "Kepala Instalasi", title: "Unit Peminta", menus: [{id: 'dashboard', icon: 'fa-globe', text: 'Dashboard SIMRS Terpadu'}, {id: 'action', icon: 'fa-clipboard-list', text: 'Manajemen FPP (Pengajuan)'}] },
+                finance: { name: "Manajer Keuangan", title: "Dept. Finance & Accounting", menus: [{id: 'dashboard', icon: 'fa-globe', text: 'Dashboard SIMRS Terpadu'}, {id: 'action', icon: 'fa-file-invoice-dollar', text: 'Verifikasi & Otorisasi RAB'}] },
+                direktur: { name: "Direktur Utama", title: "Manajemen Eksekutif", menus: [{id: 'dashboard', icon: 'fa-globe', text: 'Dashboard SIMRS Terpadu'}, {id: 'action', icon: 'fa-signature', text: 'Otorisasi Pengadaan (>50Jt)'}] },
+                purchasing: { name: "Manajer Pengadaan", title: "Unit Layanan Pengadaan (ULP)", menus: [{id: 'dashboard', icon: 'fa-globe', text: 'Dashboard SIMRS Terpadu'}, {id: 'action', icon: 'fa-shopping-cart', text: 'Penerbitan PO & Vendor'}, {id: 'invoice', icon: 'fa-file-upload', text: 'Manajemen Dokumen Invoice'}] },
+                gudang: { name: "Kepala Logistik", title: "Gudang Sentral & Penerimaan", menus: [{id: 'dashboard', icon: 'fa-globe', text: 'Dashboard SIMRS Terpadu'}, {id: 'action', icon: 'fa-dolly-flatbed', text: 'Penerimaan & Validasi BAPP'}] }
+            },
+
+            login() {
+                this.currentRole = document.getElementById('role-selector').value;
+                const user = this.roles[this.currentRole];
+                
+                document.getElementById('user-name').innerText = user.name;
+                document.getElementById('user-role').innerText = user.title;
+                document.getElementById('user-avatar').innerText = user.name.charAt(0);
+                
+                let menuHtml = '';
+                user.menus.forEach(m => {
+                    menuHtml += `
+                        <a href="#" onclick="app.setMenu('${m.id}', this)" class="menu-item flex items-center px-4 py-3 text-sm font-bold rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                            <i class="fas ${m.icon} w-6 text-center mr-2"></i> ${m.text}
+                        </a>
+                    `;
+                });
+                document.getElementById('sidebar-menu').innerHTML = menuHtml;
+                
+                document.getElementById('login-view').classList.add('hidden');
+                document.getElementById('app-view').classList.remove('hidden');
+                
+                // Klik menu pertama otomatis
+                document.querySelector('.menu-item').click();
+            },
+
+            logout() {
+                document.getElementById('app-view').classList.add('hidden');
+                document.getElementById('login-view').classList.remove('hidden');
+            },
+
+            setMenu(menuId, el) {
+                this.currentMenu = menuId;
+                document.querySelectorAll('.menu-item').forEach(i => {
+                    i.classList.remove('bg-medicalBlue-600', 'text-white');
+                    i.classList.add('text-gray-400');
+                });
+                el.classList.add('bg-medicalBlue-600', 'text-white');
+                el.classList.remove('text-gray-400');
+                
+                document.getElementById('header-title').innerText = el.innerText.trim();
+                this.renderContent();
+            },
+
+            formatRupiah(angka) { return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(angka); },
+
+            getBadge(status) {
+                if(status.includes("Direksi")) return `<span class="px-2 py-1 bg-purple-100 text-purple-700 font-bold text-[10px] uppercase rounded border border-purple-300">${status}</span>`;
+                if(status.includes("Keuangan") || status.includes("ACC Direksi")) return `<span class="px-2 py-1 bg-yellow-100 text-yellow-700 font-bold text-[10px] uppercase rounded border border-yellow-400">${status}</span>`;
+                if(status.includes("Menunggu Proses PO")) return `<span class="px-2 py-1 bg-blue-100 text-blue-700 font-bold text-[10px] uppercase rounded border border-blue-300">${status}</span>`;
+                if(status.includes("Pengiriman")) return `<span class="px-2 py-1 bg-indigo-100 text-indigo-700 font-bold text-[10px] uppercase rounded border border-indigo-300">${status}</span>`;
+                if(status.includes("Selesai")) return `<span class="px-2 py-1 bg-green-100 text-green-700 font-bold text-[10px] uppercase rounded border border-green-400">${status}</span>`;
+                return `<span class="px-2 py-1 bg-gray-100 text-gray-700 font-bold text-[10px] uppercase rounded border border-gray-300">${status}</span>`;
+            },
+
+            renderContent() {
+                let html = '';
+                
+                // === VIEW 1: DASHBOARD GLOBAL (Terlihat oleh semua role) ===
+                if (this.currentMenu === 'dashboard') {
+                    let totalNilai = db_requisitions.reduce((sum, r) => sum + r.total, 0);
+                    let activePO = db_requisitions.filter(r => r.status.includes("Pengiriman")).length;
+                    
+                    html += `
+                        <div class="grid grid-cols-4 gap-4 mb-6">
+                            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 border-l-4 border-l-blue-500">
+                                <p class="text-xs text-gray-500 font-bold uppercase">Total Nilai Pengajuan Aktif</p>
+                                <h3 class="text-xl font-black text-gray-800 mt-1">${this.formatRupiah(totalNilai)}</h3>
+                            </div>
+                            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 border-l-4 border-l-indigo-500">
+                                <p class="text-xs text-gray-500 font-bold uppercase">PO Sedang Berjalan</p>
+                                <h3 class="text-xl font-black text-gray-800 mt-1">${activePO} Transaksi</h3>
+                            </div>
+                            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 border-l-4 border-l-yellow-500">
+                                <p class="text-xs text-gray-500 font-bold uppercase">Butuh Otorisasi Sistem</p>
+                                <h3 class="text-xl font-black text-gray-800 mt-1">${db_requisitions.filter(r=>r.status.includes("Verifikasi") || r.status.includes("Direksi")).length} Dokumen</h3>
+                            </div>
+                            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 border-l-4 border-l-green-500">
+                                <p class="text-xs text-gray-500 font-bold uppercase">Barang Diterima (Bulan Ini)</p>
+                                <h3 class="text-xl font-black text-gray-800 mt-1">${db_requisitions.filter(r=>r.status.includes("Selesai")).length} Transaksi</h3>
+                            </div>
+                        </div>
+                        <h3 class="text-lg font-bold text-gray-800 mb-4"><i class="fas fa-list-alt text-gray-400 mr-2"></i>Live Monitoring Seluruh Transaksi</h3>
+                    `;
+                } 
+                
+                // === VIEW 2: ACTION MENU / INVOICE MENU ===
+                else {
+                    if (this.currentRole === 'unit') {
+                        html += `
+                            <div class="flex justify-between items-center mb-6 bg-white p-4 rounded-xl shadow-sm border">
+                                <div><h2 class="text-lg font-bold text-gray-800">Manajemen Pengajuan Instalasi</h2><p class="text-xs text-gray-500">Pantau status pencairan dan PO dari pengajuan Anda.</p></div>
+                                <button onclick="app.openModal('modal-form')" class="bg-medicalBlue-600 hover:bg-medicalBlue-700 text-white font-bold py-2.5 px-5 rounded-lg shadow-md"><i class="fas fa-plus-circle mr-2"></i> Terbitkan FPP Baru</button>
+                            </div>`;
+                    } else if (this.currentMenu === 'invoice') {
+                        html += `<div class="mb-6 bg-white p-4 rounded-xl shadow-sm border"><h2 class="text-lg font-bold text-gray-800">Pusat Unggah Dokumen Keuangan Vendor</h2><p class="text-xs text-gray-500">Unggah Faktur/Invoice setelah PO diterbitkan agar Keuangan dapat menyiapkan termin pembayaran.</p></div>`;
+                    } else {
+                        html += `<div class="mb-6 bg-white p-4 rounded-xl shadow-sm border"><h2 class="text-lg font-bold text-gray-800">Ruang Kerja Anda</h2><p class="text-xs text-gray-500">Daftar dokumen yang memerlukan aksi dan validasi dari ${this.roles[this.currentRole].name}.</p></div>`;
+                    }
+                }
+
+                // === RENDER TABEL UTAMA ===
+                html += `<div class="bg-white rounded-xl shadow-sm border overflow-hidden"><table class="w-full text-left text-sm border-collapse">
+                            <tr class="bg-gray-100 border-b border-gray-300 text-gray-700 text-xs uppercase tracking-wider">
+                                <th class="p-4 font-bold">No. Registrasi</th>
+                                <th class="p-4 font-bold">Rincian Pengadaan & Unit</th>
+                                <th class="p-4 text-right font-bold">Total RAB (Rp)</th>
+                                <th class="p-4 font-bold w-1/3">Status & Otorisasi Sistem</th>
+                            </tr>`;
+
+                // Logika Filter Data
+                let filteredData = db_requisitions;
+                if (this.currentMenu !== 'dashboard') {
+                    filteredData = db_requisitions.filter(req => {
+                        if (this.currentRole === 'unit') return true; 
+                        if (this.currentRole === 'finance') return req.status === "Verifikasi RAB Keuangan" || req.status === "Alokasi Dana (ACC Direksi)";
+                        if (this.currentRole === 'direktur') return req.status === "Menunggu Persetujuan Direksi";
+                        if (this.currentRole === 'purchasing') {
+                            if(this.currentMenu === 'invoice') return req.status === "Menunggu Pengiriman Vendor" && !req.invoice;
+                            return req.status === "Menunggu Proses PO";
+                        }
+                        if (this.currentRole === 'gudang') return req.status === "Menunggu Pengiriman Vendor";
+                        return false;
+                    });
+                }
+
+                if (filteredData.length === 0) {
+                    html += `<tr><td colspan="4" class="p-10 text-center text-gray-400 font-bold"><i class="fas fa-folder-open text-4xl mb-3 block"></i>Belum ada antrean dokumen untuk Anda.</td></tr>`;
+                } else {
+                    filteredData.forEach(req => {
+                        let docIcons = '';
+                        if(req.invoice) docIcons += `<i class="fas fa-file-invoice text-blue-500 mr-2" title="Invoice Terlampir"></i>`;
+                        if(req.bapp) docIcons += `<i class="fas fa-box-check text-green-500" title="BAPP Diterbitkan"></i>`;
+
+                        let actionBtn = `<div class="mt-3 flex flex-wrap gap-2"><button onclick="app.showDetail('${req.id}')" class="text-gray-600 bg-gray-100 border border-gray-300 hover:bg-gray-200 px-3 py-1.5 rounded text-xs font-bold transition"><i class="fas fa-history mr-1"></i> Lacak</button>`;
+                        
+                        // Menampilkan tombol action HANYA jika berada di menu aksi (bukan dashboard)
+                        if (this.currentMenu !== 'dashboard') {
+                            if (this.currentRole === 'finance') {
+                                if(req.status === "Verifikasi RAB Keuangan") {
+                                    actionBtn += `<button onclick="app.processAction('${req.id}', 'finance_acc')" class="bg-yellow-500 text-white hover:bg-yellow-600 px-3 py-1.5 rounded text-xs font-bold shadow"><i class="fas fa-check-circle mr-1"></i> Otorisasi RAB & Teruskan ke ULP</button>`;
+                                } else if (req.status === "Alokasi Dana (ACC Direksi)") {
+                                    actionBtn += `<button onclick="app.processAction('${req.id}', 'finance_acc')" class="bg-blue-600 text-white hover:bg-blue-700 px-3 py-1.5 rounded text-xs font-bold shadow"><i class="fas fa-wallet mr-1"></i> Plotting Anggaran Khusus & Lanjut PO</button>`;
+                                }
+                            } else if (this.currentRole === 'direktur') {
+                                actionBtn += `<button onclick="app.processAction('${req.id}', 'direktur_acc')" class="bg-purple-600 text-white hover:bg-purple-700 px-3 py-1.5 rounded text-xs font-bold shadow"><i class="fas fa-signature mr-1"></i> Setujui CAPEX/OPEX</button>
+                                              <button class="bg-red-50 text-red-600 border border-red-200 px-3 py-1.5 rounded text-xs font-bold">Tolak</button>`;
+                            } else if (this.currentRole === 'purchasing' && this.currentMenu === 'action') {
+                                actionBtn += `<button onclick="app.processAction('${req.id}', 'terbit_po')" class="bg-indigo-600 text-white hover:bg-indigo-700 px-3 py-1.5 rounded text-xs font-bold shadow"><i class="fas fa-print mr-1"></i> Terbitkan Surat Pesanan (PO)</button>`;
+                            } else if (this.currentRole === 'purchasing' && this.currentMenu === 'invoice') {
+                                actionBtn += `<button onclick="app.processAction('${req.id}', 'upload_invoice')" class="bg-blue-500 text-white hover:bg-blue-600 px-3 py-1.5 rounded text-xs font-bold shadow"><i class="fas fa-upload mr-1"></i> Lampirkan Invoice Faktur</button>`;
+                            } else if (this.currentRole === 'gudang') {
+                                actionBtn += `<button onclick="app.processAction('${req.id}', 'terima_barang')" class="bg-green-600 text-white hover:bg-green-700 px-3 py-1.5 rounded text-xs font-bold shadow"><i class="fas fa-box-open mr-1"></i> Terima Fisik & Terbitkan BAPP</button>`;
+                            }
+                        }
+                        actionBtn += `</div>`;
+
+                        html += `
+                            <tr class="border-b hover:bg-gray-50 transition-colors">
+                                <td class="p-4 align-top">
+                                    <p class="font-black text-gray-800 text-base">${req.id}</p>
+                                    <p class="text-xs text-gray-500 font-bold mb-2">${req.tanggal}</p>
+                                    ${docIcons}
+                                </td>
+                                <td class="p-4 align-top">
+                                    <p class="font-bold text-gray-800 text-base">${req.barang}</p>
+                                    <p class="text-xs text-gray-600 mb-1 leading-relaxed">${req.spek}</p>
+                                    <p class="text-[11px] font-mono text-medicalBlue-600 font-bold mb-2">SN: ${req.sn}</p>
+                                    <div class="flex space-x-3 items-center">
+                                        <p class="text-xs text-gray-500 font-bold"><i class="fas fa-building mr-1"></i> ${req.unit}</p>
+                                        <span class="text-[10px] font-black px-2 py-0.5 rounded ${req.urgensi==='CITO'?'bg-red-600 text-white':'bg-gray-200 text-gray-700'}">${req.urgensi}</span>
+                                    </div>
+                                </td>
+                                <td class="p-4 align-top text-right">
+                                    <p class="font-black text-lg text-gray-800">${this.formatRupiah(req.total)}</p>
+                                    <p class="text-xs font-bold text-gray-500 mt-1">${req.qty} Unit x ${this.formatRupiah(req.harga)}</p>
+                                </td>
+                                <td class="p-4 align-top">${this.getBadge(req.status)}${actionBtn}</td>
+                            </tr>
+                        `;
+                    });
+                }
+                
+                html += `</table></div>`;
+                document.getElementById('main-content').innerHTML = html;
+            },
+
+            // LOGIKA ROUTING ENTERPRISE
+            processAction(id, actionCode) {
+                let req = db_requisitions.find(r => r.id === id);
+                let timestamp = new Date().toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'});
+                let newHistory = `[Hari ini ${timestamp}] `;
+
+                if(actionCode === 'direktur_acc') {
+                    req.status = "Alokasi Dana (ACC Direksi)";
+                    newHistory += "Direksi telah menyetujui pengadaan. Sistem mengembalikan dokumen ke Departemen Keuangan dengan catatan 'Approved by BOD' untuk plotting anggaran akhir.";
+                } else if(actionCode === 'finance_acc') {
+                    req.status = "Menunggu Proses PO";
+                    newHistory += "RAB final dikunci & diotorisasi oleh Keuangan. Dokumen diteruskan ke Unit Layanan Pengadaan (ULP) untuk dieksekusi.";
+                } else if(actionCode === 'terbit_po') {
+                    req.status = "Menunggu Pengiriman Vendor";
+                    newHistory += "Unit Layanan Pengadaan (ULP) resmi menerbitkan Surat Pesanan (PO) kepada Vendor terkait.";
+                } else if(actionCode === 'upload_invoice') {
+                    req.invoice = true;
+                    newHistory += "Staf ULP mengunggah Salinan Faktur/Invoice Penagihan ke dalam sistem. Data terekam untuk persiapan Termin Pembayaran.";
+                    alert("Faktur berhasil diunggah ke arsip sistem!");
+                } else if(actionCode === 'terima_barang') {
+                    req.bapp = true;
+                    req.status = "BAPP Diterbitkan (Selesai)";
+                    newHistory += "Gudang Logistik melakukan penerimaan fisik. Berita Acara Penerimaan Barang (BAPP) diterbitkan secara digital. Transaksi Closed.";
+                }
+
+                req.history.push(newHistory);
+                this.renderContent();
+            },
+
+            submitRequisition() {
+                let harga = parseInt(document.getElementById('f_harga').value) || 0;
+                let qty = parseInt(document.getElementById('f_qty').value) || 1;
+                let total = harga * qty;
+                
+                // Aturan Routing threshold 50 Juta
+                let setStatus = total >= 50000000 ? "Menunggu Persetujuan Direksi" : "Verifikasi RAB Keuangan";
+
+                let newReq = {
+                    id: "FPP-" + Math.floor(Math.random() * 9000 + 1000),
+                    tanggal: "Hari ini", unit: document.getElementById('f_unit').value, pic: document.getElementById('f_pic').value,
+                    barang: document.getElementById('f_barang').value, spek: document.getElementById('f_spek').value, sn: document.getElementById('f_sn').value,
+                    harga: harga, qty: qty, total: total, urgensi: document.getElementById('f_urgensi').value,
+                    invoice: false, bapp: false, status: setStatus,
+                    history: [
+                        `[Baru Saja] E-Requisition (FPP) dikirim. Nilai transaksi = ${this.formatRupiah(total)}`,
+                        `[System Routing] Menetapkan jalur otorisasi ke: ${setStatus}`
+                    ]
+                };
+
+                db_requisitions.unshift(newReq);
+                this.closeModal('modal-form');
+                
+                document.querySelectorAll('#modal-form input:not(#f_unit), #modal-form textarea').forEach(el => el.value = '');
+                this.renderContent();
+                alert(`Pengajuan terkirim! Sistem membaca nominal dan mem-bypass rute ke: ${setStatus}`);
+            },
+
+            showDetail(id) {
+                let req = db_requisitions.find(r => r.id === id);
+                let html = `<div class="mb-4 bg-blue-50 border border-blue-100 p-4 rounded-lg"><h3 class="font-black text-gray-800">${req.barang}</h3><p class="text-xs font-bold text-gray-500">ID: ${req.id} | Unit: ${req.unit}</p></div>`;
+                
+                html += `<ul class="space-y-4 relative border-l-2 border-gray-300 ml-3">`;
+                req.history.forEach((hist, index) => {
+                    let isLast = index === req.history.length - 1;
+                    let color = isLast ? "bg-medicalBlue-600 border-medicalBlue-200" : "bg-gray-400 border-gray-100";
+                    let textParts = hist.split('] ');
+                    html += `
+                        <li class="pl-6 relative">
+                            <span class="absolute -left-[9px] top-1.5 w-4 h-4 rounded-full ${color} border-2"></span>
+                            <p class="text-sm font-bold text-gray-800 leading-snug">${textParts[1]}</p>
+                            <p class="text-[11px] text-gray-500 font-bold mt-1 tracking-wider uppercase">${textParts[0] + ']'}</p>
+                        </li>
+                    `;
+                });
+                html += `</ul>`;
+                document.getElementById('detail-content').innerHTML = html;
+                this.openModal('modal-detail');
+            },
+
+            openModal(id) { document.getElementById(id).classList.remove('hidden'); },
+            closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+        };
+    </script>
+</body>
+</html>
